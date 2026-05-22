@@ -9,6 +9,7 @@ namespace TicketManagement.Data
         {
         }
 
+
         public DbSet<Train> Trains { get; set; }
         public DbSet<Wagon> Wagons { get; set; }
         public DbSet<Trip> Trips { get; set; }
@@ -20,6 +21,11 @@ namespace TicketManagement.Data
         public DbSet<RouteTemplate> RouteTemplates { get; set; }
         public DbSet<RouteTemplateStop> RouteTemplateStops { get; set; }
         public DbSet<RouteTemplateTicket> RouteTemplateTickets { get; set; }
+
+        public DbSet<ArchivedTrip> ArchivedTrips { get; set; }
+        public DbSet<ArchivedStop> ArchivedStops { get; set; }
+        public DbSet<ArchivedTicket> ArchivedTickets { get; set; }
+        public DbSet<ArchivedReservation> ArchivedReservations { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

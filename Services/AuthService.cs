@@ -1,8 +1,8 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using TicketManagement.Data;
 using TicketManagement.Models;
 
@@ -13,11 +13,42 @@ namespace TicketManagement.Services
         private readonly AppDbContext _context;
         private readonly IConfiguration _configuration;
 
+        private static readonly Dictionary<string, (int Count, DateTime Until)> _lockouts = new();
+        private const int MaxAttempts = 5;
+        private const int LockoutMinutes = 15;
+
         public AuthService(AppDbContext context, IConfiguration configuration)
         {
             _context = context;
             _configuration = configuration;
         }
+
+        public bool IsLockedOut(string username)
+        {
+            if (!_lockouts.TryGetValue(username, out var lockout)) return false;
+            if (lockout.Item1 < MaxAttempts) return false;
+            if (lockout.Item2 <= DateTime.UtcNow)
+            {
+                _lockouts.Remove(username);
+                return false;
+            }
+            return true;
+        }
+
+        public DateTime LockoutUntil(string username) =>
+            _lockouts.TryGetValue(username, out var lockout) ? lockout.Item2 : DateTime.UtcNow;
+
+        public void RecordFailedAttempt(string username)
+        {
+            var current = _lockouts.GetValueOrDefault(username, (0, DateTime.UtcNow));
+            var newCount = current.Item1 + 1;
+            var lockoutUntil = newCount >= MaxAttempts
+                ? DateTime.UtcNow.AddMinutes(LockoutMinutes)
+                : DateTime.UtcNow.AddMinutes(1);
+            _lockouts[username] = (newCount, lockoutUntil);
+        }
+
+        public void ClearLockout(string username) => _lockouts.Remove(username);
 
         public async Task<string?> Login(string username, string password)
         {
@@ -34,7 +65,6 @@ namespace TicketManagement.Services
 
         public async Task<User?> Register(string username, string password, string role)
         {
-            // Check if user already exists
             if (await _context.Users.AnyAsync(u => u.Username == username))
                 return null;
 

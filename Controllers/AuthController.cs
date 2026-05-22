@@ -14,19 +14,27 @@ namespace TicketManagement.Controllers
             _authService = authService;
         }
 
-        // POST: api/auth/login
         [HttpPost("login")]
         public async Task<ActionResult> Login(LoginDto dto)
         {
+            if (_authService.IsLockedOut(dto.Username))
+            {
+                var until = _authService.LockoutUntil(dto.Username);
+                return StatusCode(429, new { message = $"Too many failed attempts. Try again after {until:HH:mm:ss} UTC." });
+            }
+
             var token = await _authService.Login(dto.Username, dto.Password);
 
             if (token == null)
+            {
+                _authService.RecordFailedAttempt(dto.Username);
                 return Unauthorized(new { message = "Invalid username or password" });
+            }
 
+            _authService.ClearLockout(dto.Username);
             return Ok(new { token });
         }
 
-        // POST: api/auth/register (only for creating new users - can be disabled in production)
         [HttpPost("register")]
         public async Task<ActionResult> Register(RegisterDto dto)
         {
@@ -49,6 +57,6 @@ namespace TicketManagement.Controllers
     {
         public string Username { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
-        public string Role { get; set; } = "Cashier"; // Default role
+        public string Role { get; set; } = "Cashier";
     }
 }

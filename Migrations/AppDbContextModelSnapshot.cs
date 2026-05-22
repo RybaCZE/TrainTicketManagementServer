@@ -22,6 +22,136 @@ namespace TicketManagement.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("TicketManagement.Models.ArchivedReservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArchivedTripId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsPaid")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("OriginalId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PassengerEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PassengerName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PassengerPhone")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("ReservationCode")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ReservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("SeatColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SeatRow")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("WagonNumber")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArchivedTripId");
+
+                    b.ToTable("ArchivedReservations");
+                });
+
+            modelBuilder.Entity("TicketManagement.Models.ArchivedStop", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArchivedTripId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ArrivalTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("DepartureTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StationId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArchivedTripId");
+
+                    b.ToTable("ArchivedStops");
+                });
+
+            modelBuilder.Entity("TicketManagement.Models.ArchivedTicket", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArchivedTripId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArchivedTripId");
+
+                    b.ToTable("ArchivedTickets");
+                });
+
+            modelBuilder.Entity("TicketManagement.Models.ArchivedTrip", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OriginalId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TrainId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("TripDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ArchivedTrips");
+                });
+
             modelBuilder.Entity("TicketManagement.Models.Reservation", b =>
                 {
                     b.Property<int>("Id")
@@ -372,6 +502,39 @@ namespace TicketManagement.Migrations
                     b.ToTable("Wagons");
                 });
 
+            modelBuilder.Entity("TicketManagement.Models.ArchivedReservation", b =>
+                {
+                    b.HasOne("TicketManagement.Models.ArchivedTrip", "ArchivedTrip")
+                        .WithMany("Reservations")
+                        .HasForeignKey("ArchivedTripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ArchivedTrip");
+                });
+
+            modelBuilder.Entity("TicketManagement.Models.ArchivedStop", b =>
+                {
+                    b.HasOne("TicketManagement.Models.ArchivedTrip", "ArchivedTrip")
+                        .WithMany("Stops")
+                        .HasForeignKey("ArchivedTripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ArchivedTrip");
+                });
+
+            modelBuilder.Entity("TicketManagement.Models.ArchivedTicket", b =>
+                {
+                    b.HasOne("TicketManagement.Models.ArchivedTrip", "ArchivedTrip")
+                        .WithMany("Tickets")
+                        .HasForeignKey("ArchivedTripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ArchivedTrip");
+                });
+
             modelBuilder.Entity("TicketManagement.Models.Reservation", b =>
                 {
                     b.HasOne("TicketManagement.Models.Trip", "Trip")
@@ -486,6 +649,15 @@ namespace TicketManagement.Migrations
                     b.Navigation("Template");
 
                     b.Navigation("Train");
+                });
+
+            modelBuilder.Entity("TicketManagement.Models.ArchivedTrip", b =>
+                {
+                    b.Navigation("Reservations");
+
+                    b.Navigation("Stops");
+
+                    b.Navigation("Tickets");
                 });
 
             modelBuilder.Entity("TicketManagement.Models.RouteTemplate", b =>

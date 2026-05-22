@@ -1,7 +1,7 @@
+using AspNetCoreRateLimit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
 using Microsoft.OpenApi.Models;
 using System.Text;
 using TicketManagement.Data;
@@ -13,9 +13,9 @@ public partial class Program
     {
 
 
-
-        //Console.WriteLine(BCrypt.Net.BCrypt.HashPassword("admin123"));
-
+#if DEBUG
+        Console.WriteLine(BCrypt.Net.BCrypt.HashPassword("admin123"));
+#endif
 
 
         var builder = WebApplication.CreateBuilder(args);
@@ -25,10 +25,10 @@ public partial class Program
 
 
         builder.Services.AddControllers()
-            .AddJsonOptions(options =>
-            {
-                options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
-            });
+                .AddJsonOptions(options =>
+                {
+                    options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+                });
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(options =>
         {
@@ -45,17 +45,17 @@ public partial class Program
             options.AddSecurityRequirement(new OpenApiSecurityRequirement
             {
                 {
-                    new OpenApiSecurityScheme
-                    {
-                        Reference = new OpenApiReference
-                        {
-                            Type = ReferenceType.SecurityScheme,
-                            Id = "Bearer"
-                        }
-                    },
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
                     Array.Empty<string>()
                 }
-            });
+    });
         });
 
         builder.Services.AddDbContext<AppDbContext>(options =>
@@ -81,7 +81,35 @@ public partial class Program
                 };
             });
 
+        builder.Services.AddMemoryCache();
+        builder.Services.Configure<IpRateLimitOptions>(options =>
+        {
+            options.EnableEndpointRateLimiting = true;
+            options.GeneralRules = new List<RateLimitRule>
+    {
+        new RateLimitRule
+        {
+            Endpoint = "POST:/api/Auth/login",
+            Limit = 5,
+            Period = "1m"  // 5 attempts per minute per IP
+        },
+        new RateLimitRule
+        {
+            Endpoint = "*",
+            Limit = 100,
+            Period = "1m"  // global limit
+        }
+    };
+        });
+
+        builder.Services.AddInMemoryRateLimiting();
+        builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>();
+
+        // middleware
+
         builder.Services.AddAuthorization();
+
+        builder.Services.AddHostedService<TripArchiveService>();
 
         builder.Services.AddCors(options =>
         {
@@ -92,6 +120,7 @@ public partial class Program
         });
 
         var app = builder.Build();
+        app.UseIpRateLimiting();
 
         if (app.Environment.IsDevelopment())
         {

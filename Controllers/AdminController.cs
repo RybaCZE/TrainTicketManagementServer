@@ -234,7 +234,7 @@ namespace TicketManagement.Controllers
                             wagon.GridColumns = template.GridColumns;
                             wagon.GridRows = template.GridRows;
                             wagon.SeatLayout = template.SeatLayout;
-                            
+
                             // Skip validation of DTO layout since we are using the template's
                         }
                     }
@@ -430,7 +430,7 @@ namespace TicketManagement.Controllers
 
             // Determine the starting number for new wagons
             int nextNumber = train.Wagons.Any() ? train.Wagons.Max(w => w.Number) + 1 : 1;
-            
+
             var newWagons = new List<Wagon>();
 
             foreach (var templateId in dto.WagonIds)
@@ -567,7 +567,7 @@ namespace TicketManagement.Controllers
 
             // 4. Delete the Train
             _context.Trains.Remove(train);
-            
+
             await _context.SaveChangesAsync();
 
             return Ok(new { message = $"Train '{train.Name}' and all associated trips, templates, and wagon clones were deleted successfully." });
@@ -1129,6 +1129,138 @@ namespace TicketManagement.Controllers
 
             return null;
         }
+
+
+        // GET: api/admin/trips/archived
+        [HttpGet("trips/archive")]
+        public async Task<ActionResult> GetArchivedTrips(
+    [FromQuery] DateTime? from = null,
+    [FromQuery] DateTime? to = null)
+        {
+            var query = _context.ArchivedTrips
+                .Include(t => t.Stops)
+                .Include(t => t.Tickets)
+                .Include(t => t.Reservations)
+                .AsQueryable();
+
+            if (from.HasValue)
+            {
+                var fromUtc = DateTime.SpecifyKind(from.Value, DateTimeKind.Utc);
+                query = query.Where(t => t.TripDate >= fromUtc);
+            }
+
+            if (to.HasValue)
+            {
+                var toUtc = DateTime.SpecifyKind(to.Value.AddDays(1), DateTimeKind.Utc);
+                query = query.Where(t => t.TripDate < toUtc);
+            }
+
+            var trips = await query
+                .OrderByDescending(t => t.TripDate)
+                .Select(t => new
+                {
+                    t.Id,
+                    t.OriginalId,
+                    t.TrainId,
+                    t.TripDate,
+                    t.ArchivedAt,
+                    Stops = t.Stops.OrderBy(s => s.Order).Select(s => new
+                    {
+                        s.StationId,
+                        s.ArrivalTime,
+                        s.DepartureTime,
+                        s.Order
+                    }),
+                    Tickets = t.Tickets.Select(tk => new { tk.Name, tk.Price }),
+                    TotalReservations = t.Reservations.Count
+                })
+                .ToListAsync();
+
+            return Ok(trips);
+        }
+
+        // GET: api/admin/trips/archived/5
+        [HttpGet("trips/archive/{id}")]
+        public async Task<ActionResult> GetArchivedTrip(int id)
+        {
+            var trip = await _context.ArchivedTrips
+                .Include(t => t.Stops)
+                .Include(t => t.Tickets)
+                .Include(t => t.Reservations)
+                .FirstOrDefaultAsync(t => t.OriginalId == id);
+
+            if (trip == null)
+                return NotFound($"Archived trip with original ID {id} not found.");
+
+            return Ok(new
+            {
+                trip.Id,
+                trip.OriginalId,
+                trip.TrainId,
+                trip.TripDate,
+                trip.ArchivedAt,
+                Stops = trip.Stops.OrderBy(s => s.Order).Select(s => new
+                {
+                    s.StationId,
+                    s.ArrivalTime,
+                    s.DepartureTime,
+                    s.Order
+                }),
+                Tickets = trip.Tickets.Select(tk => new
+                {
+                    tk.Name,
+                    tk.Price
+                }),
+                Reservations = trip.Reservations.Select(r => new
+                {
+                    r.OriginalId,
+                    r.PassengerName,
+                    r.PassengerEmail,
+                    r.PassengerPhone,
+                    r.Price,
+                    r.ReservationCode,
+                    r.IsPaid,
+                    r.WagonNumber,
+                    r.SeatRow,
+                    r.SeatColumn,
+                    r.ReservedAt
+                })
+            });
+        }
+
+        // GET: api/admin/reservations/archived/code/{code}
+        [HttpGet("reservations/archive/code/{code}")]
+        public async Task<ActionResult> GetArchivedReservationByCode(string code)
+        {
+            var reservation = await _context.ArchivedReservations
+                .Include(r => r.ArchivedTrip)
+                .FirstOrDefaultAsync(r => r.ReservationCode == code);
+
+            if (reservation == null)
+                return NotFound($"Archived reservation with code {code} not found.");
+
+            return Ok(new
+            {
+                reservation.OriginalId,
+                reservation.PassengerName,
+                reservation.PassengerEmail,
+                reservation.PassengerPhone,
+                reservation.Price,
+                reservation.ReservationCode,
+                reservation.IsPaid,
+                reservation.WagonNumber,
+                reservation.SeatRow,
+                reservation.SeatColumn,
+                reservation.ReservedAt,
+                Trip = new
+                {
+                    reservation.ArchivedTrip.OriginalId,
+                    reservation.ArchivedTrip.TripDate,
+                    reservation.ArchivedTrip.ArchivedAt
+                }
+            });
+        }
+
     }
 
     public class CreateTrainDto
@@ -1327,4 +1459,7 @@ namespace TicketManagement.Controllers
 
         public DateTime? RecurrenceEndDate { get; set; }
     }
+
+
+
 }
